@@ -141,6 +141,7 @@ class Mpu6050:
   // FIFO Function Capability
   static REG-FIFO-COUNT_ ::= 0x72 // 16-bit
   static REG-FIFO-RW_ ::= 0x74
+  static FIFO-SIZE_ ::= 1024 // bytes
   static REG-FIFO-EN_ ::= 0x23
   static FIFO-EN-TEMP-MASK_    ::= 0b10000000
   static FIFO-EN-XG-MASK_      ::= 0b01000000
@@ -213,6 +214,7 @@ class Mpu6050:
       tries -= 1
       if tries == 0:
         logger_.error "Device is NOT an MPU60x0" --tags={ "expected-id" : MPU-6050-WHOAMI, "received-id": get-whoami}
+        throw "Device is not an MPU60x0"
 
     // Reset: Destabilises I2C bus - ignoring for now.
     sleep --ms=100  // Sleep 100ms to stabilize.
@@ -1069,7 +1071,7 @@ class Mpu6050:
    previous state after reset.
   */
   reset-fifo -> none:
-    enabled := read-register_ REG-FIFO-EN_ --mask=USER-FIFO-ENABLE-MASK_ --width=8
+    enabled := read-register_ REG-USER-CTRL_ --mask=USER-FIFO-ENABLE-MASK_ --width=8
     write-register_ REG-USER-CTRL_ 0 --mask=USER-FIFO-ENABLE-MASK_ --width=8
     write-register_ REG-USER-CTRL_ 1 --mask=USER-FIFO-RESET-MASK_ --width=8
     sleep --ms=100
@@ -1136,6 +1138,13 @@ class Mpu6050:
       logger_.error "fifo-read-accel: can't run with wrong channels." --tags={"channels":fifo-channels-enabled}
       return Deque
     out := Deque
+
+    // The size of the FIFO isn't a multiple of the size of a sample. When it is
+    // full, the oldest sample is incomplete and all others are shifted.
+    if get-fifo-count >= FIFO-SIZE_:
+      logger_.error "read-accelerometer-fifo: fifo overflow - resetting."
+      clear-fifo
+      return out
 
     // Get Data
     fifo-data := Deque
@@ -1278,7 +1287,9 @@ class Mpu6050:
       offset = mask.count-trailing-zeros
 
     field-mask/int := (mask >> offset)
-    assert: ((value & ~field-mask) == 0)  // fit check
+    // Fit check.
+    if signed: assert: -(field-mask + 1) / 2 <= value <= field-mask / 2
+    else: assert: (value & ~field-mask) == 0
 
     // Full-width direct write
     if ((width == 8)  and (mask == 0xFF)  and (offset == 0)) or

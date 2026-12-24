@@ -35,6 +35,6 @@ main:
 
   new-accel := ?
   300.repeat:
-    new-accel = driver.read-acceleration
+    new-accel = driver.read-accelerometer
     print " read-accel returned: $(%0.4f new-accel.x)x.g $(%0.4f new-accel.y)y.g $(%0.4f new-accel.z)z.g"
     sleep --ms=100

@@ -446,6 +446,7 @@ class Mpu6050-dmp-ma612 extends Mpu6050:
 
     // ACCEL_CONFIG: 0 =  Accel Full Scale Select: 2g
     set-accelerometer-high-pass-filter 0
+    set-accelerometer-full-scale Mpu6050.ACCEL-FS-RANGE-2G
 
     // 1001 0000 INT_PIN_CFG: ACTL The logic level for int pin is active low. and interrupt status bits are cleared on any read
     set-interrupt-pin-active-low
@@ -586,9 +587,9 @@ class Mpu6050-dmp-ma612 extends Mpu6050:
   read-accelerometer-dmp-raw packet/ByteArray?=null -> Point3i:
     if packet == null: packet = read-dmp-packet --drain
     if packet == null: return Point3i 0 0 0  // avoid crash
-    accel-x := i16-be_ packet[22] packet[23]
-    accel-y := i16-be_ packet[24] packet[25]
-    accel-z := i16-be_ packet[26] packet[27]
+    accel-x := i16-be_ packet[22] packet[23] --signed
+    accel-y := i16-be_ packet[24] packet[25] --signed
+    accel-z := i16-be_ packet[26] packet[27] --signed
     return Point3i accel-x accel-y accel-z
 
 
@@ -604,9 +605,9 @@ class Mpu6050-dmp-ma612 extends Mpu6050:
   read-gyroscope-dmp-raw packet/ByteArray?=null -> Point3i:
     if packet == null: packet = read-dmp-packet --drain
     if packet == null: return Point3i 0 0 0  // avoid crash
-    gyro-x := i16-be_ packet[16] packet[17]
-    gyro-y := i16-be_ packet[18] packet[19]
-    gyro-z := i16-be_ packet[20] packet[21]
+    gyro-x := i16-be_ packet[16] packet[17] --signed
+    gyro-y := i16-be_ packet[18] packet[19] --signed
+    gyro-z := i16-be_ packet[20] packet[21] --signed
     return Point3i gyro-x gyro-y gyro-z
 
 
@@ -1344,10 +1345,10 @@ uint8_t MPU6050::dmpGetCurrentFIFOPacket(uint8_t *data) { // overflow proof
 
   // Compute gravity unit vector (in body frame) from a unit quaternion q = (w,x,y,z).
   gravity-from-quaternion q/Vector4f -> Point3f:
-    w := q.x     // if your Vector4f is (w,x,y,z): q.x is w, q.y is x, etc.
-    x := q.y
-    y := q.z
-    z := q.w
+    w := q.w
+    x := q.x
+    y := q.y
+    z := q.z
 
     // Optional: normalize once, in case q isn't strictly unit length.
     norm2 := w*w + x*x + y*y + z*z
